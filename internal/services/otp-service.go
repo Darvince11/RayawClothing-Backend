@@ -46,7 +46,7 @@ func (os *OTPService) ValidateOtp(otpCode string) error {
 	otp, err := os.or.GetOtp(otpCode)
 
 	if err != nil {
-		return nil
+		return err
 	}
 
 	isExpired := time.Now().After(otp.Expire)
