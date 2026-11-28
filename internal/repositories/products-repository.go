@@ -2,7 +2,6 @@ package repositories
 
 import (
 	"database/sql"
-	"fmt"
 	"rayaw-api/internal/models"
 
 	"github.com/lib/pq"
@@ -63,30 +62,31 @@ func (pr *ImplProductsRepository) GetAllProducts(cursor int, limit int) (*[]mode
 	return &products, nil
 }
 func (pr *ImplProductsRepository) GetProductsById(productsId []int) (*[]models.Product, error) {
-	placeholders := []string{}
-	for index := range productsId {
-		placeholders = append(placeholders, fmt.Sprintf("$%v", index+1))
-	}
+	query := `SELECT id, image_url, product_name, product_description,
+		price, category, product_status, created_at
+	FROM products
+	WHERE id = ANY($1)`
 
-	query := `SELECT * FROM products
-	WHERE id = ANY($1);
-	`
-	var products []models.Product
 	rows, err := pr.db.Query(query, pq.Array(productsId))
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
+	var products []models.Product
 	for rows.Next() {
 		var product models.Product
-		err := rows.Scan(&product.Id, &product.Image_url, &product.Product_name, &product.Product_Description, &product.Price, &product.Category, &product.Product_Status, &product.CreatedAt)
-		if err != nil {
+		if err := rows.Scan(&product.Id, &product.Image_url, &product.Product_name,
+			&product.Product_Description, &product.Price, &product.Category,
+			&product.Product_Status, &product.CreatedAt); err != nil {
 			return nil, err
 		}
 		products = append(products, product)
 	}
-	return &products, err
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &products, nil
 }
 
 func (pr *ImplProductsRepository) GetProductsVariation(productId []int) (*[]models.ProductVariation, error) {

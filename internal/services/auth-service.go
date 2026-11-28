@@ -32,13 +32,6 @@ func (as *AuthService) Register(signUpRequest *models.SignUpRequest) (int, error
 	}
 	newUser.User_password = hashedPassword
 
-	//hash password
-	hashedPassword, err := utils.Hash(newUser.User_password)
-	if err != nil {
-		return -1, err
-	}
-	newUser.User_password = hashedPassword
-
 	//check if user already exits
 	result, err := as.authRepo.GetUserByEmail(newUser.Email)
 
