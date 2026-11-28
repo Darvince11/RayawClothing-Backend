@@ -20,7 +20,7 @@ type Config struct {
 func Init() *Config {
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatal("Error loading environmental variables:", err)
+		log.Println("no .env file found:", err)
 	}
 
 	authConfig := AuthConfig{JWTSecretKey: getEnv("JWT_SECRETKEY", "")}
