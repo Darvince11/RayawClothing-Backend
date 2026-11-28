@@ -9,6 +9,7 @@ import (
 	"rayaw-api/internal/services"
 	"rayaw-api/internal/services/email"
 	"rayaw-api/utils"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -440,4 +441,34 @@ func (ah *AuthenticationHandler) ResendOtp(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
+}
+
+func (ah *AuthenticationHandler) GetUserHandler(w http.ResponseWriter, r *http.Request) {
+	userIdParam := r.PathValue("id")
+	if userIdParam == "" {
+		http.Error(w, "user id missing", http.StatusBadRequest)
+		return
+	}
+	userId, err := strconv.Atoi(userIdParam)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	user, err := ah.authService.GetUserById(userId)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	res := models.Response[models.User]{
+		Success: true,
+		Message: "successful",
+		Data:    *user,
+	}
+
+	if err := json.NewEncoder(w).Encode(res); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
 }
