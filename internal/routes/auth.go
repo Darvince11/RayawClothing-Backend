@@ -22,4 +22,5 @@ func (a *AuthRoutes) RegisterRoutes() {
 	a.mux.HandleFunc("POST /auth/otp", a.authHandler.OtpHandler)
 	a.mux.HandleFunc("PUT /auth/change-email", a.authHandler.ChangeEmailHandler)
 	a.mux.HandleFunc("POST /auth/otp/resend", a.authHandler.ResendOtp)
+	a.mux.HandleFunc("GET /auth/user", a.authHandler.GetUserHandler)
 }

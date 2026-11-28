@@ -78,6 +78,7 @@ func (ps *PaymentService) InitializePayment(email string, amount float64, orderI
 	if err != nil {
 		return "", err
 	}
+	fmt.Println(paymentInitailizationRespone)
 	return paymentInitailizationRespone.Data.AuthorizationURL, nil
 }
 
