@@ -286,12 +286,13 @@ func (ah *AuthenticationHandler) OtpHandler(w http.ResponseWriter, r *http.Reque
 	err := json.NewDecoder(r.Body).Decode(&otpRequest)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("error decoding json: %v", err), http.StatusInternalServerError)
+		return
 	}
 
 	// verify otp
 	err = ah.otpService.ValidateOtp(otpRequest.OtpCode)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
