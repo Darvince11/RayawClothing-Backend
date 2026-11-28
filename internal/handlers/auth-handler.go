@@ -1,11 +1,13 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"rayaw-api/internal/models"
 	"rayaw-api/internal/services"
+	"rayaw-api/internal/services/email"
 	"rayaw-api/utils"
 	"strings"
 	"time"
@@ -14,18 +16,21 @@ import (
 type AuthenticationHandler struct {
 	authService  *services.AuthService
 	tokenService *services.TokenService
+	emailService email.EmailService
+	otpService   *services.OTPService
 }
 
-func NewAuthenticationHandler(authService *services.AuthService, tokenService *services.TokenService) *AuthenticationHandler {
-	return &AuthenticationHandler{authService: authService, tokenService: tokenService}
+func NewAuthenticationHandler(
+	authService *services.AuthService,
+	tokenService *services.TokenService,
+	emailService email.EmailService,
+	otpService *services.OTPService,
+) *AuthenticationHandler {
+	return &AuthenticationHandler{authService: authService, tokenService: tokenService, emailService: emailService, otpService: otpService}
 }
 
 func (ah *AuthenticationHandler) SignUpHandler(w http.ResponseWriter, r *http.Request) {
-	type responseData struct {
-		User_info     models.User `json:"user_info"`
-		Access_token  string      `json:"access_token"`
-		Refresh_token string      `json:"refresh_token"`
-	}
+
 	//extract the data
 	var newUser models.SignUpRequest
 	decoder := json.NewDecoder(r.Body)
@@ -48,57 +53,43 @@ func (ah *AuthenticationHandler) SignUpHandler(w http.ResponseWriter, r *http.Re
 
 	newUser.First_name = strings.ToLower(newUser.First_name)
 	newUser.Last_name = strings.ToLower(newUser.Last_name)
+
 	//sign up
-	_, err = ah.authService.Register(&newUser)
+	userId, err := ah.authService.Register(&newUser)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		fmt.Fprintf(w, "Error signing user up:%v", err)
 		return
 	}
-	//on error send error code
-	user, err := ah.authService.GetUserByEmail(newUser.Email)
+
+	//generate otp
+	fmt.Println("generating otp")
+	otp, err := ah.otpService.GenerateOtp(userId)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprintln(w, "Error getting user:", err)
-		return
+		http.Error(w, fmt.Sprintf("%v", err), http.StatusInternalServerError)
 	}
-	//on success return generate tokens and json response
-	accessToken, err := ah.tokenService.GenerateAccesToken("customer", time.Duration(utils.AccessTokenExpiry))
+	// add otp
+	err = ah.otpService.AddOtp(otp)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprintln(w, "Error generating access token:", err)
-		return
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
-	refreshToken, err := ah.tokenService.GenerateRefreshToken(user.Id, time.Now().Add(time.Duration(utils.RefreshTokenExpiry)*time.Second))
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprintln(w, "Error generating referesh token:", err)
-		return
+	fmt.Println("added new otp: ", *otp)
+	//send email
+	emailMessage := models.EmailMessage{
+		To:      newUser.Email,
+		Subject: "Verify email for Rayaw Clothing",
+		HTML: `<h3>OTP code</h3> </br>
+		` + otp.Code,
 	}
 
-	err = ah.tokenService.StoreRefreshToken(refreshToken)
+	err = ah.emailService.Send(context.Background(), &emailMessage)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		fmt.Fprintln(w, "Error storing refresh token:", err)
-		return
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 
-	//response
-	res := models.Response[responseData]{
-		Success: true,
-		Data: responseData{
-			User_info:     *user,
-			Access_token:  accessToken,
-			Refresh_token: refreshToken.Token,
-		},
-		Message: "user signup in successfully",
-		Error:   map[string]any{},
-		Meta:    map[string]any{},
-	}
-	encoder := json.NewEncoder(w)
-	if err := encoder.Encode(res); err != nil {
-		fmt.Println("Error encoding data:", err)
-		return
+	err = json.NewEncoder(w).Encode(map[string]int{"user_id": userId})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 	}
 }
 
@@ -129,6 +120,11 @@ func (ah *AuthenticationHandler) LoginHandler(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		fmt.Fprintf(w, "Error loging user in:%v", err)
+		return
+	}
+	// check if verified
+	if !user.Verified {
+		http.Error(w, "user not verified", http.StatusUnauthorized)
 		return
 	}
 
@@ -277,4 +273,176 @@ func (ah *AuthenticationHandler) EditUserDetails(w http.ResponseWriter, r *http.
 	}
 
 	w.WriteHeader(http.StatusAccepted)
+}
+
+func (ah *AuthenticationHandler) OtpHandler(w http.ResponseWriter, r *http.Request) {
+	var otpRequest models.OTPRequest
+	type responseData struct {
+		User_info     models.User `json:"user_info"`
+		Access_token  string      `json:"access_token"`
+		Refresh_token string      `json:"refresh_token"`
+	}
+
+	err := json.NewDecoder(r.Body).Decode(&otpRequest)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("error decoding json: %v", err), http.StatusInternalServerError)
+	}
+
+	// verify otp
+	err = ah.otpService.ValidateOtp(otpRequest.OtpCode)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	//on error send error code
+	user, err := ah.authService.GetUserById(otpRequest.UserId)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprintln(w, "Error getting user:", err)
+		return
+	}
+
+	//update user verified
+	user.Verified = true
+	err = ah.authService.UpadateUser(user.Id, user)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	//on success return generate tokens and json response
+	accessToken, err := ah.tokenService.GenerateAccesToken("customer", time.Duration(utils.AccessTokenExpiry))
+	accessToken, err := ah.tokenService.GenerateAccesToken("customer", time.Duration(utils.AccessTokenExpiry))
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprintln(w, "Error generating access token:", err)
+		return
+		return
+	}
+	refreshToken, err := ah.tokenService.GenerateRefreshToken(user.Id, time.Now().Add(time.Duration(utils.RefreshTokenExpiry)*time.Second))
+	refreshToken, err := ah.tokenService.GenerateRefreshToken(user.Id, time.Now().Add(time.Duration(utils.RefreshTokenExpiry)*time.Second))
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprintln(w, "Error generating referesh token:", err)
+		return
+		return
+	}
+
+	err = ah.tokenService.StoreRefreshToken(refreshToken)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		fmt.Fprintln(w, "Error storing refresh token:", err)
+		return
+		return
+	}
+
+	//response
+	res := models.Response[responseData]{
+		Success: true,
+		Data: responseData{
+			User_info:     *user,
+			Access_token:  accessToken,
+			Refresh_token: refreshToken.Token,
+		},
+		Message: "user signup in successfully",
+		Error:   map[string]any{},
+		Meta:    map[string]any{},
+	}
+	encoder := json.NewEncoder(w)
+	if err := encoder.Encode(res); err != nil {
+		fmt.Println("Error encoding data:", err)
+		return
+		return
+	}
+}
+
+func (ah *AuthenticationHandler) ChangeEmailHandler(w http.ResponseWriter, r *http.Request) {
+	var changeEmialRequest models.ChangeEmailRequest
+
+	err := json.NewDecoder(r.Body).Decode(&changeEmialRequest)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("error decoding json: %v", err), http.StatusInternalServerError)
+	}
+
+	user, err := ah.authService.GetUserById(changeEmialRequest.UserId)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	user.Email = changeEmialRequest.Email
+
+	err = ah.authService.UpadateUser(changeEmialRequest.UserId, user)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	//generate otp
+	otp, err := ah.otpService.GenerateOtp(user.Id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("%v", err), http.StatusInternalServerError)
+	}
+	// add otp
+	err = ah.otpService.AddOtp(otp)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+	//send email
+	emailMessage := models.EmailMessage{
+		To:      changeEmialRequest.Email,
+		Subject: "Verify email for Rayaw Clothing",
+		HTML: `<h3>OTP code</h3> </br>
+		` + otp.Code,
+	}
+
+	err = ah.emailService.Send(context.Background(), &emailMessage)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	err = json.NewEncoder(w).Encode(map[string]int{"user_id": user.Id})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+func (ah *AuthenticationHandler) ResendOtp(w http.ResponseWriter, r *http.Request) {
+	var resendOtpRequest models.ResendOtpRequest
+	err := json.NewDecoder(r.Body).Decode(&resendOtpRequest)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("error decoding json: %v", err), http.StatusInternalServerError)
+	}
+
+	user, err := ah.authService.GetUserByEmail(resendOtpRequest.Email)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	//generate otp
+	otp, err := ah.otpService.GenerateOtp(user.Id)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("%v", err), http.StatusInternalServerError)
+	}
+	// add otp
+	err = ah.otpService.AddOtp(otp)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+	//send email
+	emailMessage := models.EmailMessage{
+		To:      user.Email,
+		Subject: "Verify email for Rayaw Clothing",
+		HTML: `<h3>OTP code</h3> </br>
+		` + otp.Code,
+	}
+
+	err = ah.emailService.Send(context.Background(), &emailMessage)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+
+	err = json.NewEncoder(w).Encode(map[string]int{"user_id": user.Id})
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
 }

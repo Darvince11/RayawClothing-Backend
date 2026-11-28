@@ -13,6 +13,8 @@ type Config struct {
 	AuthConfig          *AuthConfig
 	PaystackSecretKey   string
 	PaystackCallbackUrl string
+	ResendApiKey        string
+	EmailFrom           string
 }
 
 func Init() *Config {
@@ -29,6 +31,8 @@ func Init() *Config {
 		AuthConfig:          &authConfig,
 		PaystackSecretKey:   getEnv("PAYSTACK_SECRET_KEY", ""),
 		PaystackCallbackUrl: getEnv("PAYSTACK_CALLBACK_URL", ""),
+		ResendApiKey:        getEnv("RESEND_API_KEY", ""),
+		EmailFrom:           getEnv("EMAIL_FROM", ""),
 	}
 
 }

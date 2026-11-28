@@ -1,0 +1,6 @@
+ALTER TABLE otp
+DROP COLUMN user_id,
+DROP COLUMN verified;
+
+ALTER TABLE otp
+DROP CONSTRAINT IF EXISTS fk_user_id_otp;

@@ -2,6 +2,7 @@ package services
 
 import (
 	"errors"
+	"fmt"
 	"rayaw-api/internal/models"
 	"rayaw-api/internal/repositories"
 	"rayaw-api/utils"
@@ -31,11 +32,29 @@ func (as *AuthService) Register(signUpRequest *models.SignUpRequest) (int, error
 	}
 	newUser.User_password = hashedPassword
 
+	//hash password
+	hashedPassword, err := utils.Hash(newUser.User_password)
+	if err != nil {
+		return -1, err
+	}
+	newUser.User_password = hashedPassword
+
 	//check if user already exits
 	result, err := as.authRepo.GetUserByEmail(newUser.Email)
 
-	if err == nil {
-		return result.Id, errors.New("user already exists")
+	//check if verified
+	if result != nil {
+		fmt.Println("starting verified")
+		fmt.Println("user: ", *result)
+		if result.Verified == false {
+			err := as.DeleteUser(result.Id)
+			if err != nil {
+				return -1, err
+			}
+			fmt.Println("user deleted")
+		} else {
+			return result.Id, errors.New("user already exists")
+		}
 	}
 
 	newUserId, err := as.authRepo.AddUser(&newUser)
@@ -62,6 +81,14 @@ func (as *AuthService) GetUserByEmail(email string) (*models.User, error) {
 	return as.authRepo.GetUserByEmail(email)
 }
 
+func (as *AuthService) GetUserById(userId int) (*models.User, error) {
+	return as.authRepo.GetUSerById(userId)
+}
+
 func (as *AuthService) UpadateUser(id int, user *models.User) error {
 	return as.authRepo.UpdateUser(id, user)
+}
+
+func (as *AuthService) DeleteUser(id int) error {
+	return as.authRepo.DeleteUser(id)
 }
