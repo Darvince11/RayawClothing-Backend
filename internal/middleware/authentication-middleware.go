@@ -14,9 +14,12 @@ func AuthenticationMiddleware(next http.Handler, authInterface interfaces.AuthIn
 		allowed := []string{
 			"/login",
 			"/signup",
+			"/auth/otp",
 			"/auth/refresh",
 			"/payment-verify-webhook",
 			"/products",
+			"/auth/change-email",
+			"/auth/otp/resend",
 		}
 
 		// add dymanic path the allowed slice

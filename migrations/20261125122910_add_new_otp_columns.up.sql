@@ -1,0 +1,9 @@
+ALTER TABLE otp
+ADD COLUMN user_id INTEGER NOT NULL,
+ADD COLUMN verified BOOLEAN NOT NULL;
+
+ALTER TABLE otp
+ADD CONSTRAINT fk_user_id_otp
+FOREIGN KEY (user_id)
+REFERENCES public.users(id);
+

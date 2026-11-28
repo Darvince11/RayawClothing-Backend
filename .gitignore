@@ -1,1 +1,4 @@
 ./mocks
+./docs.yml
+.env
+.env.test

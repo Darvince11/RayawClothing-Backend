@@ -8,17 +8,29 @@ import (
 	"rayaw-api/internal/middleware"
 	"rayaw-api/internal/repositories"
 	"rayaw-api/internal/services"
+	"rayaw-api/internal/services/email"
 )
 
 func ServerMux(config *config.Config, db *sql.DB, client *http.Client) http.Handler {
 	mux := http.NewServeMux()
+
+	//Handle email service
+	apiKey := config.ResendApiKey
+	from := config.EmailFrom
+	emailClient, err := email.NewResendService(apiKey, from)
+	if err != nil {
+		panic(err)
+	}
+
+	otpRepo := repositories.NewOTPRepository(db)
+	otpService := services.NewOTPService(otpRepo)
 
 	//Handle auth
 	tokenRepo := repositories.NewTokenRepository(db)
 	tokenService := services.NewTokenService(config.AuthConfig.JWTSecretKey, tokenRepo)
 	authRepo := repositories.NewAuthRepository(db)
 	authService := services.NewAuthService(authRepo)
-	authHandlers := handlers.NewAuthenticationHandler(authService, tokenService)
+	authHandlers := handlers.NewAuthenticationHandler(authService, tokenService, emailClient, otpService)
 	authRoutes := NewAuthRoutes(mux, authHandlers)
 	authRoutes.RegisterRoutes()
 

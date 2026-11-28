@@ -9,6 +9,7 @@ type User struct {
 	Email         string    `json:"email"`
 	Phone_number  string    `json:"phone_number"`
 	User_password string    `json:"user_password"`
+	Verified      bool      `json:"verified"`
 	Created_at    time.Time `json:"created_at"`
 }
 
@@ -30,4 +31,9 @@ type EditUserRequest struct {
 	Last_name    string `json:"last_name"`
 	Phone_number string `json:"phone_number"`
 	Email        string `json:"email"`
+}
+
+type ChangeEmailRequest struct {
+	Email  string `json:"email"`
+	UserId int    `json:"user_id"`
 }
