@@ -313,19 +313,15 @@ func (ah *AuthenticationHandler) OtpHandler(w http.ResponseWriter, r *http.Reque
 
 	//on success return generate tokens and json response
 	accessToken, err := ah.tokenService.GenerateAccesToken("customer", time.Duration(utils.AccessTokenExpiry))
-	accessToken, err := ah.tokenService.GenerateAccesToken("customer", time.Duration(utils.AccessTokenExpiry))
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintln(w, "Error generating access token:", err)
 		return
-		return
 	}
-	refreshToken, err := ah.tokenService.GenerateRefreshToken(user.Id, time.Now().Add(time.Duration(utils.RefreshTokenExpiry)*time.Second))
 	refreshToken, err := ah.tokenService.GenerateRefreshToken(user.Id, time.Now().Add(time.Duration(utils.RefreshTokenExpiry)*time.Second))
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintln(w, "Error generating referesh token:", err)
-		return
 		return
 	}
 
@@ -333,7 +329,6 @@ func (ah *AuthenticationHandler) OtpHandler(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
 		fmt.Fprintln(w, "Error storing refresh token:", err)
-		return
 		return
 	}
 
@@ -352,7 +347,6 @@ func (ah *AuthenticationHandler) OtpHandler(w http.ResponseWriter, r *http.Reque
 	encoder := json.NewEncoder(w)
 	if err := encoder.Encode(res); err != nil {
 		fmt.Println("Error encoding data:", err)
-		return
 		return
 	}
 }
