@@ -58,5 +58,12 @@ func ServerMux(config *config.Config, db *sql.DB, client *http.Client) http.Hand
 	//set payment service with order service
 	paymentHandler.SetPaymentService(orderService)
 
+	//Handle cart
+	cartRepo := repositories.NewCartRepository(db)
+	cartService := services.NewCartService(cartRepo, productRepo)
+	cartHandler := handlers.NewCartHandler(cartService)
+	cartRoutes := NewCartRoutes(mux, cartHandler)
+	cartRoutes.RegisterRoutes()
+
 	return middleware.CorsMiddleware(middleware.AuthenticationMiddleware(middleware.LoggerMiddleware(mux), tokenService))
 }
