@@ -34,7 +34,7 @@ func (ch *CartHandler) AddToCartHandler(w http.ResponseWriter, r *http.Request) 
 
 	response := struct {
 		Message string `json:"message"`
-		CartId  int    `json:"cartId"`
+		CartId  int    `json:"cart_id"`
 	}{Message: "Item added to cart successfully", CartId: id}
 	w.WriteHeader(http.StatusAccepted)
 

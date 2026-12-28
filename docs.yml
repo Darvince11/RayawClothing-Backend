@@ -1,5 +1,6 @@
 endpoint: 
   path: /sign-up
+  method: POST
   request: 
     first_name: Kafui
     last_name: Dotse
@@ -11,14 +12,95 @@ endpoint:
 
 enpoint:
   path: /auth/otp
+  method: POST
   request:
     otp_code: 437637
     user_id: 18
-reponse:
-  success: true
-  message: user signup in successfully
-  data:
-    user_info:
+  reponse:
+    success: true
+    message: user signup in successfully
+    data:
+      user_info:
+        id: 18
+        first_name: kafui
+        last_name: dotse
+        email: kafuikwamedotse321@gmail.com
+        phone_number: "0509665488"
+        user_password: "$2a$10$ffCaxTkcgbW31v31QByHTOy3vrgskYqmZo/7fIbc8wEvQZqiK/36q"
+        verified: true
+        created_at: "2026-11-27T23:01:46.29681Z"
+      access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTU4MjEyNTEsImlhdCI6MTc5NTgyMDk1MSwicm9sZSI6ImN1c3RvbWVyIn0.RFA1bEZl0TQeQvui61Y6BlVhFdY4kAzjzaUuO_ddEI8"
+      refresh_token: "iA_7tAhNKbIXwALfjN76aoRw0Bxe1a1_4szgHlvAKZ0"
+    error: {}
+    meta: {}
+
+enpoint: 
+  path: /auth/otp/resend
+  method: POST
+  request: 
+    email: kafuikwamedotse321@gmail.com
+  response:
+    user_id: 18
+
+enpoint:
+  path: /auth/change-email
+  request:
+    user_id: 18
+
+enpoint: {Get cart items}
+  path: /cart/{user_id}
+  method: GET
+  response: [
+    {
+      image_url: https://example.com/images/hoodie-red.jpg,
+      product_name: Classic Hoodie,
+      price: 15000,
+      size: M,
+      color: Red,
+      quantity: 2
+    },
+    {
+      image_url: https://example.com/images/cap-black.jpg,
+      product_name: Snapback Cap,
+      price: 6000,
+      size: L,
+      color: Black,
+      quantity: 1
+    }
+  ]
+
+endpoint: {Add item to cart}
+  path: /cart
+  method: POST
+  request:
+    user_id: 19
+    product_id: 1
+    quantity: 2
+    size: M
+    color: Red
+  response:
+    message: Item added to cart successfully
+    cart_id: 12
+
+endpoint: {Remove item from cart}
+  path: /cart/{cart_id}
+  method: DELETE
+  response: Item removed from cart successfully
+
+endpoint: {Update cart item quantity}
+  path: /cart/{cart_id}
+  method: PUT
+  request:
+    new_quantity: 3
+  response: Quantity updated successfully
+
+endpoint: {get user info}
+  path: /auth/user/{user_id}
+  method: GET
+  response:
+    success: true
+    message: user signup in successfully
+    data:
       id: 18
       first_name: kafui
       last_name: dotse
@@ -27,19 +109,5 @@ reponse:
       user_password: "$2a$10$ffCaxTkcgbW31v31QByHTOy3vrgskYqmZo/7fIbc8wEvQZqiK/36q"
       verified: true
       created_at: "2026-11-27T23:01:46.29681Z"
-    access_token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJleHAiOjE3OTU4MjEyNTEsImlhdCI6MTc5NTgyMDk1MSwicm9sZSI6ImN1c3RvbWVyIn0.RFA1bEZl0TQeQvui61Y6BlVhFdY4kAzjzaUuO_ddEI8"
-    refresh_token: "iA_7tAhNKbIXwALfjN76aoRw0Bxe1a1_4szgHlvAKZ0"
-  error: {}
-  meta: {}
-
-enpoint: 
-  path: /auth/otp/resend
-  request: 
-    email: kafuikwamedotse321@gmail.com
-  respnse:
-    user_id: 18
-
-enpoint:
-  path: /auth/change-email
-  request:
-    user_id: 18
+    error: {}
+    meta: {}
