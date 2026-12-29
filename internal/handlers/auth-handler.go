@@ -230,8 +230,20 @@ func (ah *AuthenticationHandler) RefreshTokenHandler(w http.ResponseWriter, r *h
 }
 
 func (ah *AuthenticationHandler) EditUserDetails(w http.ResponseWriter, r *http.Request) {
+	userIdStr := r.PathValue("id")
+	if userIdStr == "" {
+		http.Error(w, "Missing user ID", http.StatusBadRequest)
+		return
+	}
+
+	userId, err := strconv.Atoi(userIdStr)
+	if err != nil {
+		http.Error(w, "Invalid user ID", http.StatusBadRequest)
+		return
+	}
+
 	var editDetails models.EditUserRequest
-	err := json.NewDecoder(r.Body).Decode(&editDetails)
+	err = json.NewDecoder(r.Body).Decode(&editDetails)
 
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Error decoding json: %v", err), http.StatusInternalServerError)
@@ -241,7 +253,7 @@ func (ah *AuthenticationHandler) EditUserDetails(w http.ResponseWriter, r *http.
 		http.Error(w, "email was not provided", http.StatusBadRequest)
 	}
 
-	user, err := ah.authService.GetUserByEmail(editDetails.Email)
+	user, err := ah.authService.GetUserById(userId)
 	if err != nil {
 		http.Error(w, fmt.Sprintf("Error getting user: %v", err), http.StatusInternalServerError)
 	}

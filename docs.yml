@@ -1,5 +1,5 @@
 endpoint: 
-  path: /sign-up
+  path: /signup
   method: POST
   request: 
     first_name: Kafui
